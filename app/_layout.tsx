@@ -14,7 +14,7 @@ import 'react-native-reanimated';
 
 import { LoadingScreen } from '@/components/loading-screen';
 import '@/services/geofence'; // defines the background place-reminder task before Android can call it
-import { C, isDark } from '@/constants/theme';
+import { C } from '@/constants/theme';
 import { TasksProvider } from '@/hooks/use-tasks';
 import { NotificationService } from '@/services/notification-service';
 
@@ -62,7 +62,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false }} />
       </TasksProvider>
       {intro ? <LoadingScreen onDone={endIntro} /> : null}
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <StatusBar style="dark" />
     </ThemeProvider>
     </GestureHandlerRootView>
   );

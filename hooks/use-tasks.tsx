@@ -23,6 +23,7 @@ type TasksCtx = {
   restoreTasks: (tasks: Task[]) => Promise<void>;
   moveToTomorrow: (id: string) => Promise<void>;
   moveOverdueToToday: () => Promise<void>;
+  restoreTask: (task: Task) => Promise<void>;
 };
 
 const Ctx = createContext<TasksCtx | null>(null);
@@ -144,6 +145,14 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
       await cancel(task);
       await schedule(updated);
       await StorageService.updateTask(updated);
+    });
+
+  /** Undo a delete: put the task back and set its reminder again. */
+  const restoreTask = (task: Task) =>
+    run(async () => {
+      const back: Task = { ...task, notificationIds: undefined };
+      if (!back.completed && new Date(back.dateTime).getTime() > Date.now()) await schedule(back);
+      await StorageService.addTask(back);
     });
 
   /** Move tasks to new times and set their reminders again. */
@@ -274,7 +283,7 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return <Ctx.Provider value={{ tasks, reload, saveTask, toggleTask, deleteTask, snoozeTask, restoreTasks, moveToTomorrow, moveOverdueToToday }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ tasks, reload, saveTask, toggleTask, deleteTask, snoozeTask, restoreTasks, moveToTomorrow, moveOverdueToToday, restoreTask }}>{children}</Ctx.Provider>;
 }
 
 export function useTasks() {

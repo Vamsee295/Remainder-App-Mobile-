@@ -5,22 +5,38 @@ import { FlatList, Keyboard, ScrollView, Share, StyleSheet, View } from 'react-n
 import { Badge, Button, Card, Checkbox, Chip, Empty, Fab, Field, FieldLabel, IconButton, Screen, ScreenHeader, Sheet, Stamp, Txt } from '@/components/kit';
 import { MonthGrid } from '@/components/month-grid';
 import { C } from '@/constants/theme';
+import { countdown, deadlineTime } from '@/services/countdown';
 import { shareListText } from '@/services/share-format';
 import { StorageService } from '@/services/storage-service';
 import { TodoItem } from '@/types';
 
 const newId = () => Date.now().toString() + Math.random().toString(36).slice(2, 11);
 
-/** "Overdue" / "Today" / "Tomorrow" / "Nov 21" */
-function deadlineBadge(deadline: string) {
-  const d = new Date(deadline);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const days = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - today.getTime()) / 86400000);
-  if (days < 0) return <Badge label="Overdue" color={C.paper} bg={C.accentD} />;
-  if (days === 0) return <Badge label="Today" />;
-  if (days === 1) return <Badge label="Tomorrow" color={C.teal} bg={C.tealLight} />;
-  return <Badge label={d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} color={C.ink} bg={C.paper2} />;
+const DEADLINE_TIMES = [
+  { label: 'End of day', h: 23, m: 59 },
+  { label: '9 AM', h: 9, m: 0 },
+  { label: '12 PM', h: 12, m: 0 },
+  { label: '6 PM', h: 18, m: 0 },
+];
+
+const atTime = (day: Date, t: { h: number; m: number }) => {
+  const d = new Date(day);
+  d.setHours(t.h, t.m, 0, 0);
+  return d;
+};
+
+/** Live countdown: "⏳ 2d 4h left" (teal), "3h left" (orange, under 3 hours), "Overdue 15m" (red). */
+function DeadlineTimer({ deadline, now }: { deadline: string; now: number }) {
+  const due = deadlineTime(deadline);
+  const { text, urgency } = countdown(due, new Date(now));
+  const colors = { calm: [C.teal, C.tealLight], soon: [C.ink, C.accentLight], late: [C.paper, C.accentD] }[urgency];
+  const when = due.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  return (
+    <View style={styles.timer}>
+      <Badge label={`⏳ ${text}`} color={colors[0]} bg={colors[1]} />
+      <Txt v="label">{`${when} · ${due.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`}</Txt>
+    </View>
+  );
 }
 
 export default function TodoScreen() {
@@ -39,9 +55,18 @@ export default function TodoScreen() {
     reload();
   }, []);
 
+  // Ticks the deadline timers every 30 seconds.
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+  const [deadlineAt, setDeadlineAt] = useState(DEADLINE_TIMES[0]);
+
   const open = () => {
     setText('');
     setDeadline(undefined);
+    setDeadlineAt(DEADLINE_TIMES[0]);
     setPickDate(false);
     setError('');
     setSheetOpen(true);
@@ -57,7 +82,9 @@ export default function TodoScreen() {
     setSheetOpen(false);
   };
 
-  const active = todos.filter((t) => !t.completed);
+  // Open items: soonest deadline first, then the ones without a deadline in the order they were added.
+  const due = (t: TodoItem) => (t.deadline ? deadlineTime(t.deadline).getTime() : Infinity);
+  const active = todos.filter((t) => !t.completed).sort((a, b) => due(a) - due(b));
   const sorted = [...active, ...todos.filter((t) => t.completed)];
 
   return (
@@ -105,7 +132,7 @@ export default function TodoScreen() {
               <Txt v="bodyBold" style={item.completed && styles.struck}>
                 {item.text}
               </Txt>
-              {item.deadline && !item.completed ? deadlineBadge(item.deadline) : null}
+              {item.deadline && !item.completed ? <DeadlineTimer deadline={item.deadline} now={now} /> : null}
             </View>
             <IconButton icon="trash-sharp" label={`Delete ${item.text}`} color={C.accentD} onPress={() => run(StorageService.deleteTodo(item.id))} />
           </View>
@@ -155,8 +182,28 @@ export default function TodoScreen() {
         </View>
         {pickDate ? (
           <Card style={styles.picker}>
-            <MonthGrid selected={deadline ?? new Date()} minDate={new Date()} onSelect={setDeadline} />
+            <MonthGrid selected={deadline ?? new Date()} minDate={new Date()} onSelect={(d) => setDeadline(atTime(d, deadlineAt))} />
           </Card>
+        ) : null}
+        {deadline ? (
+          <>
+            <FieldLabel>Due by</FieldLabel>
+            <View style={styles.deadlineRow}>
+              {DEADLINE_TIMES.map((t) => (
+                <Chip
+                  key={t.label}
+                  label={t.label}
+                  active={deadlineAt.label === t.label}
+                  color={C.teal}
+                  onPress={() => {
+                    setDeadlineAt(t);
+                    setDeadline(atTime(deadline, t));
+                  }}
+                />
+              ))}
+            </View>
+            <Txt v="mono" style={styles.hint}>{`> Shows a live countdown: ${countdown(deadline).text}.`}</Txt>
+          </>
         ) : null}
         </ScrollView>
       </Sheet>
@@ -168,6 +215,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },
   headRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  hint: { fontSize: 12, color: C.mute, marginTop: 8 },
   list: { padding: 20, paddingBottom: 110 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1.5, borderStyle: 'dashed', borderColor: C.line },
   num: { width: 34 },
