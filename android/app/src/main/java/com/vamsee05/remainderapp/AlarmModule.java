@@ -146,6 +146,12 @@ public class AlarmModule extends ReactContextBaseJavaModule {
         promise.resolve(null);
     }
 
+    /** Today's water progress, so reminders can show it and go quiet once the goal is met. */
+    @ReactMethod
+    public void setWaterStatus(double dayStart, double dayEnd, double total, double goal, double glass) {
+        WaterStatus.save(reactContext, (long) dayStart, (long) dayEnd, (int) total, (int) goal, (int) glass);
+    }
+
     /** Shows a reminder right now (place reminders), with Done / Snooze buttons. */
     @ReactMethod
     public void notifyNow(String id, String title, String description) {

@@ -39,9 +39,12 @@ public class AlarmReceiver extends BroadcastReceiver {
             int followUp = data.optInt("followUp", 0);
             String title = data.optString("title", "Reminder");
             String description = data.optString("description", "");
-            AlarmActions.showReminder(context, baseId, title, description, followUp > 0);
+            // Water goal already met today: stay quiet (tomorrow's reminders are still set below).
+            boolean quiet = baseId.startsWith("water-") && WaterStatus.now(context).goalMet();
+            if (!quiet) AlarmActions.showReminder(context, baseId, title, description, followUp > 0);
             // Not done yet? Remind again in 5 minutes, up to the follow-ups set in Settings. Done / Snooze cancel these.
-            int followUps = AppSettings.followUps(context);
+            // Water reminders ("water-3") come again anyway with the next glass: no follow-ups for them.
+            int followUps = baseId.startsWith("water-") ? 0 : AppSettings.followUps(context);
             if (followUp < followUps) {
                 AlarmScheduler.schedule(context, baseId + AlarmScheduler.FOLLOW_UP_SUFFIX, System.currentTimeMillis() + 5 * 60000L,
                     data.optString("sound"), title, description, "", 0, "notify", followUp + 1);

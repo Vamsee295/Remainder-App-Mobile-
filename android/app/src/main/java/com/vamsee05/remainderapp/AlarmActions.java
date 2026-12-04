@@ -35,6 +35,11 @@ public class AlarmActions extends BroadcastReceiver {
 
         if (ACTION_DONE.equals(intent.getAction())) {
             done(context, id);
+            if (id.startsWith("water-")) {
+                // Show the new total right away, in place of the reminder.
+                showWaterLogged(context, id, WaterStatus.addGlass(context));
+                return;
+            }
         } else if (ACTION_SNOOZE.equals(intent.getAction())) {
             String mode = intent.getStringExtra("mode");
             snooze(context, id, AppSettings.snoozeMinutes(context), data == null ? "default" : data.optString("sound"),
@@ -95,14 +100,44 @@ public class AlarmActions extends BroadcastReceiver {
             manager.createNotificationChannel(channel);
         }
         String name = title == null || title.isEmpty() ? "Reminder" : title;
-        manager.notify(id.hashCode(), withButtons(context, new NotificationCompat.Builder(context, REMINDER_CHANNEL)
+        boolean water = id.startsWith("water-"); // the app writes the full "💧 …" title for these
+        String text = description == null || description.isEmpty() ? "Your reminder is due" : description;
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, REMINDER_CHANNEL);
+        if (water) {
+            // Glass status: today's progress as text and a progress bar.
+            WaterStatus s = WaterStatus.now(context);
+            if (s.goal > 0) {
+                text = s.line() + " today\n" + text;
+                builder.setProgress(s.goal, Math.min(s.total, s.goal), false)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(text));
+            }
+        }
+        manager.notify(id.hashCode(), withButtons(context, builder
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle((followUp ? "⏰ Still to do: " : "🔔 ") + name)
-            .setContentText(description == null || description.isEmpty() ? "Your reminder is due" : description)
+            .setContentTitle(water ? name : (followUp ? "⏰ Still to do: " : "🔔 ") + name)
+            .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(openApp(context))
             .setAutoCancel(true), id, title, description, "notify").build());
+    }
+
+    /** After "Drank it ✓": a quiet update in place of the reminder, e.g. "✓ Logged 240 ml" + "1,490 of 2,650 ml (56%)". */
+    static void showWaterLogged(Context context, String id, WaterStatus s) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        String title = s.goalMet() ? "🎉 Goal reached! Logged " + s.glass + " ml" : "✓ Logged " + s.glass + " ml";
+        manager.notify(id.hashCode(), new NotificationCompat.Builder(context, REMINDER_CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle(title)
+            .setContentText(s.line() + (s.goalMet() ? " · no more reminders today" : " today"))
+            .setProgress(Math.max(1, s.goal), Math.min(s.total, Math.max(1, s.goal)), false)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setContentIntent(openApp(context))
+            .setAutoCancel(true)
+            .setTimeoutAfter(60_000) // tidies itself away after a minute
+            .build());
     }
 
     /** Heads-up before a reminder: "In 15 min: Team meeting". Only a Done button; snoozing a heads-up makes no sense. */
@@ -129,8 +164,9 @@ public class AlarmActions extends BroadcastReceiver {
     /** Adds "Done" and "Snooze 10 min" buttons. `mode` is how the snoozed reminder comes back: "ring" or "notify". */
     static NotificationCompat.Builder withButtons(Context context, NotificationCompat.Builder builder, String id, String title,
                                                   String description, String mode) {
+        // "Done" on a water reminder logs a glass in the app.
         return builder
-            .addAction(0, "Done", button(context, ACTION_DONE, id, title, description, mode))
+            .addAction(0, id.startsWith("water-") ? "Drank it ✓" : "Done", button(context, ACTION_DONE, id, title, description, mode))
             .addAction(0, "Snooze " + AppSettings.snoozeMinutes(context) + " min", button(context, ACTION_SNOOZE, id, title, description, mode));
     }
 

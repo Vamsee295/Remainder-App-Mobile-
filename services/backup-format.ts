@@ -6,10 +6,36 @@ export const BACKUP_APP = 'remainder';
 export const BACKUP_VERSION = 1;
 
 type Item = Record<string, unknown>;
-export type Backup = { app: string; version: number; exportedAt: string; tasks: Item[]; todos: Item[]; suggestions: Item[] };
+export type Backup = {
+  app: string;
+  version: number;
+  exportedAt: string;
+  tasks: Item[];
+  todos: Item[];
+  suggestions: Item[];
+  water: Item | null; // water plan + drink history (missing in backups made before the water tracker)
+};
 
-export function makeBackup(tasks: Item[], todos: Item[], suggestions: Item[], now = new Date()): Backup {
-  return { app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: now.toISOString(), tasks, todos, suggestions };
+export function makeBackup(tasks: Item[], todos: Item[], suggestions: Item[], water: Item | null = null, now = new Date()): Backup {
+  return { app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: now.toISOString(), tasks, todos, suggestions, water };
+}
+
+const num = (v: unknown, min: number, max: number) => typeof v === 'number' && v >= min && v <= max;
+
+/** A water plan is kept only if its numbers make sense; its log keeps only well-formed drinks. */
+function checkWater(v: unknown): Item | null {
+  if (!isObj(v) || !isObj(v.profile) || !isObj(v.log)) return null;
+  const p = v.profile;
+  const ok =
+    num(p.weightKg, 20, 300) && num(p.wake, 0, 1439) && num(p.sleep, 0, 1439) && num(p.cupMl, 50, 2000) &&
+    ['low', 'moderate', 'high'].includes(p.activity as string) && ['mild', 'hot'].includes(p.climate as string) && num(v.goalMl, 500, 8000);
+  if (!ok) return null;
+  const log: Record<string, { t: number; ml: number }[]> = {};
+  for (const [day, drinks] of Object.entries(v.log)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Array.isArray(drinks)) continue;
+    log[day] = drinks.filter((d) => isObj(d) && num(d.t, 0, 1e14) && num(d.ml, 1, 5000)) as { t: number; ml: number }[];
+  }
+  return { profile: p, goalMl: v.goalMl, remindersOn: v.remindersOn !== false, scheduled: 0, log };
 }
 
 const isObj = (v: unknown): v is Item => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -44,6 +70,7 @@ export function parseBackup(text: string): Backup {
     tasks,
     todos,
     suggestions,
+    water: checkWater(raw.water),
   };
 }
 

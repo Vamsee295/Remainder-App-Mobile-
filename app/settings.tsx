@@ -12,6 +12,7 @@ import { exportBackup, pickBackup } from '@/services/backup-service';
 import { NotificationService } from '@/services/notification-service';
 import { askCalendarPermission, canUseCalendar } from '@/services/phone-calendar';
 import { StorageService } from '@/services/storage-service';
+import { restoreWater, WaterState } from '@/services/water';
 import { Task } from '@/types';
 
 const LAST_BACKUP_KEY = '@remainder_last_backup';
@@ -80,7 +81,7 @@ export default function SettingsScreen() {
       const when = new Date(data.exportedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
       const ok = await confirm(
         'Replace everything?',
-        `This backup from ${when} has ${data.tasks.length} tasks and ${data.todos.length} to-dos. It replaces the ${tasks.length} tasks on this phone.`,
+        `This backup from ${when} has ${data.tasks.length} tasks and ${data.todos.length} to-dos${data.water ? ' and a water plan' : ''}. It replaces the ${tasks.length} tasks on this phone.`,
         'Restore',
       );
       if (!ok) return;
@@ -88,7 +89,11 @@ export default function SettingsScreen() {
       await restoreTasks(data.tasks as unknown as Task[]);
       await StorageService.saveTodos(data.todos as never);
       await StorageService.saveTaskSuggestions(data.suggestions as never);
-      say('Restored', `${data.tasks.length} tasks and ${data.todos.length} to-dos are back, with their reminders set again.`);
+      if (data.water) await restoreWater(data.water as unknown as WaterState);
+      say(
+        'Restored',
+        `${data.tasks.length} tasks and ${data.todos.length} to-dos${data.water ? ', plus your water plan and history,' : ''} are back, with their reminders set again.`,
+      );
     } catch (e) {
       say("Couldn't restore", e instanceof Error ? e.message : 'Try another file.');
     } finally {

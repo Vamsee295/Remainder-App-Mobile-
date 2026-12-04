@@ -7,6 +7,7 @@ import { AppState, NativeModules, Platform } from 'react-native';
 
 import { AlarmService } from '@/services/alarm-service';
 import { syncGeofences } from '@/services/geofence';
+import { drankFromReminder } from '@/services/water';
 import { NotificationService } from '@/services/notification-service';
 import { RecurrenceService } from '@/services/recurrence-service';
 import { ruleFor, snap } from '@/services/repeat-rules';
@@ -210,6 +211,11 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
   const applyNativeEvents = async () => {
     const events = await NotificationService.consumeNativeEvents();
     for (const event of events) {
+      // "Drank it ✓" on a water reminder: log a glass.
+      if (event.id.startsWith('water-')) {
+        if (event.type === 'done') await drankFromReminder();
+        continue;
+      }
       const task = (await StorageService.loadTasks()).find((t) => t.id === event.id);
       if (!task || task.completed) continue;
       if (event.type === 'done') {
