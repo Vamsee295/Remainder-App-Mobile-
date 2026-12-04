@@ -1,4 +1,5 @@
-import React from 'react';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Card, Empty, Screen, ScreenHeader, SectionHeader, Stamp, Txt } from '@/components/kit';
@@ -6,6 +7,8 @@ import { CATEGORIES } from '@/constants/categories';
 import { BW, C } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { StatisticsService } from '@/services/statistics-service';
+import { loadWater, totalOf } from '@/services/water';
+import { dayKey, waterDayStart } from '@/services/water-plan';
 
 export default function StatisticsScreen() {
   const { tasks } = useTasks();
@@ -17,6 +20,23 @@ export default function StatisticsScreen() {
   const byCategory = CATEGORIES.map((c) => ({ ...c, count: tasks.filter((t) => (t.category ?? 'other') === c.value).length })).filter((c) => c.count);
   const categoryMax = Math.max(1, ...byCategory.map((c) => c.count));
   const rate = Math.round(stats.completionRate);
+
+  // Water: average and days the goal was met over the last 7 water days (re-read each time the tab opens).
+  const [waterWeek, setWaterWeek] = useState<{ avg: number; met: number; goal: number } | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      loadWater().then((w) => {
+        if (!w) return setWaterWeek(null);
+        const start = waterDayStart(new Date(), w.profile);
+        const days = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(start);
+          d.setDate(d.getDate() - i);
+          return totalOf(w.log[dayKey(d)]);
+        });
+        setWaterWeek({ avg: Math.round(days.reduce((a, b) => a + b, 0) / 7), met: days.filter((ml) => ml >= w.goalMl).length, goal: w.goalMl });
+      });
+    }, []),
+  );
 
   return (
     <Screen>
@@ -99,6 +119,17 @@ export default function StatisticsScreen() {
             <Txt v="mono">{`> ${StatisticsService.getMostProductiveTime(tasks)}`}</Txt>
           </>
         )}
+
+        {waterWeek ? (
+          <>
+            <SectionHeader n={4} eyebrow="Water" title="Hydration" />
+            <View style={styles.grid}>
+              <Tile label="Avg a day" value={`${(waterWeek.avg / 1000).toFixed(1)} L`} />
+              <Tile label="Goal met" value={`${waterWeek.met}/7`} />
+            </View>
+            <Txt v="mono">{`> Last 7 days, against your ${(waterWeek.goal / 1000).toFixed(1)} L goal`}</Txt>
+          </>
+        ) : null}
       </ScrollView>
     </Screen>
   );

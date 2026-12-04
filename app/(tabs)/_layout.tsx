@@ -25,6 +25,7 @@ export default function TabLayout() {
       <Tabs.Screen name="index" options={{ title: 'Tasks', tabBarIcon: icon('list-sharp') }} />
       <Tabs.Screen name="calendar" options={{ title: 'Calendar', tabBarIcon: icon('calendar-sharp') }} />
       <Tabs.Screen name="todo" options={{ title: 'To-Do', tabBarIcon: icon('checkbox-sharp') }} />
+      <Tabs.Screen name="water" options={{ title: 'Water', tabBarIcon: icon('water-sharp') }} />
       <Tabs.Screen name="statistics" options={{ title: 'Stats', tabBarIcon: icon('stats-chart-sharp') }} />
     </Tabs>
   );

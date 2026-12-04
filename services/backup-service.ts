@@ -5,18 +5,20 @@ import { Platform } from 'react-native';
 
 import { Backup, backupFileName, makeBackup, parseBackup } from './backup-format';
 import { StorageService } from './storage-service';
+import { loadWater } from './water';
 
 /**
  * Writes everything to a JSON file and opens the share sheet,
  * so it can be saved to Google Drive, Files, email or a chat with yourself.
  */
 export async function exportBackup(): Promise<void> {
-  const [tasks, todos, suggestions] = await Promise.all([
+  const [tasks, todos, suggestions, water] = await Promise.all([
     StorageService.loadTasks(),
     StorageService.loadTodos(),
     StorageService.loadTaskSuggestions(),
+    loadWater(),
   ]);
-  const json = JSON.stringify(makeBackup(tasks as never, todos as never, suggestions as never), null, 2);
+  const json = JSON.stringify(makeBackup(tasks as never, todos as never, suggestions as never, water as never), null, 2);
   const name = backupFileName();
 
   if (Platform.OS === 'web') {

@@ -26,6 +26,8 @@ type Props = {
   onSnooze?: (id: string) => void;
   /** Swipe left. Without it the row doesn't swipe. */
   onTomorrow?: (id: string) => void;
+  /** Long-press: the actions menu (edit, delete…). */
+  onLongPress?: (task: Task) => void;
 };
 
 /** Swipe right = done, swipe left = tomorrow. Done tasks don't swipe. */
@@ -69,7 +71,7 @@ function SwipeAction({ label, bg, side }: { label: string; bg: string; side: 'le
   );
 }
 
-function RowCard({ task, onToggle, onEdit, onSnooze }: Props) {
+function RowCard({ task, onToggle, onEdit, onSnooze, onLongPress }: Props) {
   const when = new Date(task.dateTime);
   const late = when < new Date() && !task.completed;
   const category = getCategoryConfig(task.category);
@@ -87,7 +89,14 @@ function RowCard({ task, onToggle, onEdit, onSnooze }: Props) {
         }}
       />
 
-      <Pressable style={styles.body} onPress={() => onEdit?.(task)} accessibilityRole="button" accessibilityLabel={`Edit ${task.title}`}>
+      <Pressable
+        style={styles.body}
+        onPress={() => onEdit?.(task)}
+        onLongPress={onLongPress ? () => onLongPress(task) : undefined}
+        delayLongPress={350}
+        accessibilityRole="button"
+        accessibilityLabel={`Edit ${task.title}`}
+        accessibilityHint="Long-press for more actions, like delete">
         <Txt v="label" color={late ? C.accentD : C.mute}>
           {formatTime(when)} · {formatDay(when)}
         </Txt>

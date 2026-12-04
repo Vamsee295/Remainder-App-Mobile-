@@ -1,12 +1,12 @@
-﻿{
+{
   "expo": {
     "name": "Remainder",
     "slug": "remainder-app",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "remainderapp",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true
@@ -52,7 +52,7 @@
           "resizeMode": "contain",
           "backgroundColor": "#f5efe6",
           "dark": {
-            "backgroundColor": "#151311"
+            "backgroundColor": "#f5efe6"
           }
         }
       ],

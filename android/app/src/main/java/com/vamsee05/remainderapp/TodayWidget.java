@@ -37,6 +37,11 @@ public class TodayWidget extends AppWidgetProvider {
     /** Called by the app after tasks change. */
     static void save(Context context, String json) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("tasks", json).apply();
+        refresh(context);
+    }
+
+    /** Redraw every widget (tasks or water changed). */
+    static void refresh(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, TodayWidget.class));
         for (int id : ids) manager.updateAppWidget(id, build(context));
@@ -85,6 +90,11 @@ public class TodayWidget extends AppWidgetProvider {
             if (show) views.setTextViewText(ROWS[i], i == ROWS.length - 1 && lines.size() > ROWS.length
                 ? "+" + (lines.size() - ROWS.length + 1) + " more" : lines.get(i));
         }
+
+        // Water progress, when a water plan is set: "💧 1,250 of 2,650 ml (47%)".
+        WaterStatus water = WaterStatus.now(context);
+        views.setViewVisibility(R.id.widget_water, water.goal > 0 ? View.VISIBLE : View.GONE);
+        if (water.goal > 0) views.setTextViewText(R.id.widget_water, (water.goalMet() ? "💧 ✓ " : "💧 ") + water.line());
 
         // Tap the widget: open the app. Tap +: open the app on a new task (remainderapp:///?new=1).
         views.setOnClickPendingIntent(R.id.widget_root, AlarmActions.openApp(context));

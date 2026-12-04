@@ -1,12 +1,14 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 
 import { Card, Chip, Empty, Fab, Field, IconButton, PromptInput, Screen, ScreenHeader, SectionHeader, Segmented, Stamp, Txt } from '@/components/kit';
+import { useTaskMenu } from '@/components/task-menu';
 import { TaskRow } from '@/components/task-row';
 import { TaskSheet } from '@/components/task-sheet';
 import { CATEGORIES } from '@/constants/categories';
-import { C } from '@/constants/theme';
+import { BW, C, R, SH } from '@/constants/theme';
 import { useHealth } from '@/hooks/use-health';
 import { useTasks } from '@/hooks/use-tasks';
 import { loadSettings } from '@/services/app-settings';
@@ -48,7 +50,7 @@ function groupByDay(tasks: Task[]) {
 }
 
 export default function TasksScreen() {
-  const { tasks, reload, saveTask, toggleTask, deleteTask, snoozeTask, moveToTomorrow, moveOverdueToToday } = useTasks();
+  const { tasks, reload, saveTask, toggleTask, snoozeTask, moveToTomorrow, moveOverdueToToday } = useTasks();
   const [filter, setFilter] = useState<TaskFilter>('active');
   const [category, setCategory] = useState<TaskCategory | 'all'>('all');
   const [quick, setQuick] = useState('');
@@ -58,6 +60,13 @@ export default function TasksScreen() {
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const { problems } = useHealth();
+
+  const edit = (task: Task) => {
+    setEditing(task);
+    setSheetOpen(true);
+  };
+  // Long-press menu (edit, done, tomorrow, share, delete) and the Undo bar after a delete.
+  const { openMenu, remove, elements: menu } = useTaskMenu(edit);
 
   // The widget's + opens remainderapp:///?new=1: go straight to a new task.
   const params = useLocalSearchParams<{ new?: string }>();
@@ -144,18 +153,30 @@ export default function TasksScreen() {
             returnKeyType="done"
             accessibilityLabel="Quick add a task. Type a title and a time, then press enter."
             right={
-              canListen ? (
-                <IconButton
-                  icon="mic-sharp"
-                  label="Say a task"
-                  color={C.accent}
-                  onPress={() =>
-                    listen('Say a task, like "call mom friday at 6 pm"')
-                      .then((said) => said && setQuick(said)) // fills the box so you can check it, then press enter
-                      .catch((e) => Alert.alert('Voice typing', e instanceof Error ? e.message : 'Not available.'))
-                  }
-                />
-              ) : null
+              <View style={styles.quickActions}>
+                {canListen ? (
+                  <IconButton
+                    icon="mic-sharp"
+                    label="Say a task"
+                    color={C.accent}
+                    onPress={() =>
+                      listen('Say a task, like "call mom friday at 6 pm"')
+                        .then((said) => said && setQuick(said)) // fills the box so you can check it, then send
+                        .catch((e) => Alert.alert('Voice typing', e instanceof Error ? e.message : 'Not available.'))
+                    }
+                  />
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add task"
+                  accessibilityState={{ disabled: !quick.trim() }}
+                  disabled={!quick.trim()}
+                  onPress={submitQuick}
+                  hitSlop={6}
+                  style={({ pressed }) => [styles.send, !quick.trim() && styles.sendOff, pressed && styles.sendPressed]}>
+                  <Ionicons name="arrow-forward-sharp" size={20} color={C.paper} />
+                </Pressable>
+              </View>
             }
           />
 
@@ -202,10 +223,8 @@ export default function TasksScreen() {
             onToggle={toggleTask}
             onSnooze={snoozeTask}
             onTomorrow={moveToTomorrow}
-            onEdit={(task) => {
-              setEditing(task);
-              setSheetOpen(true);
-            }}
+            onLongPress={openMenu}
+            onEdit={edit}
           />
         )}
         contentContainerStyle={styles.list}
@@ -238,8 +257,8 @@ export default function TasksScreen() {
         visible={sheetOpen}
         task={editing}
         onCancel={() => setSheetOpen(false)}
-        onDelete={(id) => {
-          deleteTask(id);
+        onDelete={() => {
+          if (editing) remove(editing);
           setSheetOpen(false);
         }}
         onSave={(data) => {
@@ -247,6 +266,7 @@ export default function TasksScreen() {
           setSheetOpen(false);
         }}
       />
+      {menu}
     </Screen>
   );
 }
@@ -254,6 +274,10 @@ export default function TasksScreen() {
 const styles = StyleSheet.create({
   list: { padding: 20, paddingRight: 26, paddingBottom: 120 },
   bleed: { marginLeft: -20, marginRight: -26 },
+  quickActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  send: { width: 40, height: 40, borderRadius: R.chip, backgroundColor: C.accent, borderWidth: BW, borderColor: C.ink, alignItems: 'center', justifyContent: 'center', boxShadow: SH.sm },
+  sendOff: { backgroundColor: C.mute, boxShadow: 'none' },
+  sendPressed: { boxShadow: SH.pressed, transform: [{ translateX: 2 }, { translateY: 2 }] },
   moveAll: { alignSelf: 'flex-start', marginBottom: 14, minHeight: 40 },
   headRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   warn: { backgroundColor: C.accentD, padding: 14, marginBottom: 16, gap: 4 },

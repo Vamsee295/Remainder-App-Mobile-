@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Chip, Empty, Screen, ScreenHeader, SectionHeader, Txt } from '@/components/kit';
 import { MonthGrid } from '@/components/month-grid';
+import { useTaskMenu } from '@/components/task-menu';
 import { formatTime, TaskRow } from '@/components/task-row';
 import { TaskSheet } from '@/components/task-sheet';
 import { C } from '@/constants/theme';
@@ -13,10 +14,15 @@ import { eventsOn, PhoneEvent } from '@/services/phone-calendar';
 import { Task } from '@/types';
 
 export default function CalendarScreen() {
-  const { tasks, saveTask, toggleTask, deleteTask, snoozeTask, moveToTomorrow } = useTasks();
+  const { tasks, saveTask, toggleTask, snoozeTask, moveToTomorrow } = useTasks();
   const [selected, setSelected] = useState(() => new Date());
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
+  const edit = (t: Task) => {
+    setEditing(t);
+    setSheetOpen(true);
+  };
+  const { openMenu, remove, elements: menu } = useTaskMenu(edit);
 
   const marked = new Set(tasks.filter((t) => !t.completed).map((t) => new Date(t.dateTime).toDateString()));
   const dayTasks = tasks
@@ -63,10 +69,8 @@ export default function CalendarScreen() {
             onToggle={toggleTask}
             onSnooze={snoozeTask}
             onTomorrow={moveToTomorrow}
-            onEdit={(t) => {
-              setEditing(t);
-              setSheetOpen(true);
-            }}
+            onLongPress={openMenu}
+            onEdit={edit}
           />
         ))}
 
@@ -116,8 +120,8 @@ export default function CalendarScreen() {
         task={editing}
         prefilledDate={selected}
         onCancel={() => setSheetOpen(false)}
-        onDelete={(id) => {
-          deleteTask(id);
+        onDelete={() => {
+          if (editing) remove(editing);
           setSheetOpen(false);
         }}
         onSave={(data) => {
@@ -125,6 +129,7 @@ export default function CalendarScreen() {
           setSheetOpen(false);
         }}
       />
+      {menu}
     </Screen>
   );
 }

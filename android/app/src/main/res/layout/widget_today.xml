@@ -54,4 +54,8 @@
     <TextView android:id="@+id/widget_row2" style="@style/WidgetRow" />
     <TextView android:id="@+id/widget_row3" style="@style/WidgetRow" />
     <TextView android:id="@+id/widget_row4" style="@style/WidgetRow" />
+    <TextView
+        android:id="@+id/widget_water"
+        style="@style/WidgetRow"
+        android:textColor="#2f6f6a" />
 </LinearLayout>

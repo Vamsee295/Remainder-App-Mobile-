@@ -7,6 +7,7 @@ import { AppState, NativeModules, Platform } from 'react-native';
 
 import { AlarmService } from '@/services/alarm-service';
 import { syncGeofences } from '@/services/geofence';
+import { drankFromReminder } from '@/services/water';
 import { NotificationService } from '@/services/notification-service';
 import { RecurrenceService } from '@/services/recurrence-service';
 import { ruleFor, snap } from '@/services/repeat-rules';
@@ -23,6 +24,7 @@ type TasksCtx = {
   restoreTasks: (tasks: Task[]) => Promise<void>;
   moveToTomorrow: (id: string) => Promise<void>;
   moveOverdueToToday: () => Promise<void>;
+  restoreTask: (task: Task) => Promise<void>;
 };
 
 const Ctx = createContext<TasksCtx | null>(null);
@@ -146,6 +148,14 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
       await StorageService.updateTask(updated);
     });
 
+  /** Undo a delete: put the task back and set its reminder again. */
+  const restoreTask = (task: Task) =>
+    run(async () => {
+      const back: Task = { ...task, notificationIds: undefined };
+      if (!back.completed && new Date(back.dateTime).getTime() > Date.now()) await schedule(back);
+      await StorageService.addTask(back);
+    });
+
   /** Move tasks to new times and set their reminders again. */
   const moveTasks = (moves: { id: string; when: Date }[]) =>
     run(async () => {
@@ -201,6 +211,11 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
   const applyNativeEvents = async () => {
     const events = await NotificationService.consumeNativeEvents();
     for (const event of events) {
+      // "Drank it ✓" on a water reminder: log a glass.
+      if (event.id.startsWith('water-')) {
+        if (event.type === 'done') await drankFromReminder();
+        continue;
+      }
       const task = (await StorageService.loadTasks()).find((t) => t.id === event.id);
       if (!task || task.completed) continue;
       if (event.type === 'done') {
@@ -274,7 +289,7 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return <Ctx.Provider value={{ tasks, reload, saveTask, toggleTask, deleteTask, snoozeTask, restoreTasks, moveToTomorrow, moveOverdueToToday }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ tasks, reload, saveTask, toggleTask, deleteTask, snoozeTask, restoreTasks, moveToTomorrow, moveOverdueToToday, restoreTask }}>{children}</Ctx.Provider>;
 }
 
 export function useTasks() {

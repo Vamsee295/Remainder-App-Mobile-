@@ -175,12 +175,6 @@ export function TaskSheet({ visible, task, prefilledDate, onSave, onCancel, onDe
       onClose={onCancel}
       footer={
         <>
-          {task && onDelete ? (
-            <IconButton icon="trash-sharp" label={`Delete ${task.title}`} color={C.accentD} onPress={() => onDelete(task.id)} />
-          ) : null}
-          {task ? (
-            <IconButton icon="share-social-sharp" label={`Share ${task.title}`} onPress={() => Share.share({ message: shareTaskText(task) })} />
-          ) : null}
           <Button label="Cancel" kind="secondary" style={styles.flex} onPress={onCancel} />
           <Button label={task ? 'Update' : 'Save'} arrow style={styles.flex} onPress={save} />
         </>
@@ -406,6 +400,13 @@ export function TaskSheet({ visible, task, prefilledDate, onSave, onCancel, onDe
             ) : null}
           </>
         ) : null}
+
+        {task ? (
+          <View style={styles.danger}>
+            <Button label="Share" kind="secondary" style={styles.flex} onPress={() => Share.share({ message: shareTaskText(task) })} />
+            {onDelete ? <Button label="Delete task" style={[styles.flex, styles.deleteBtn]} onPress={() => onDelete(task.id)} /> : null}
+          </View>
+        ) : null}
       </ScrollView>
     </Sheet>
   );
@@ -457,6 +458,8 @@ const styles = StyleSheet.create({
   stepper: { alignItems: 'center', gap: 6 },
   ampm: { gap: 10, marginLeft: 8 },
   note: { fontSize: 12, color: C.mute, marginTop: 10 },
+  danger: { flexDirection: 'row', gap: 12, marginTop: 28, paddingTop: 18, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: C.line, paddingRight: 6, paddingBottom: 6 },
+  deleteBtn: { backgroundColor: C.accentD },
   step: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10, paddingRight: 4 },
   stepDone: { textDecorationLine: 'line-through', color: C.mute },
   days: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, paddingRight: 4 },
