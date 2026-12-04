@@ -40,7 +40,8 @@ final class WaterStatus {
 
     static void save(Context context, long dayStart, long dayEnd, int total, int goal, int glass) {
         prefs(context).edit().putLong("start", dayStart).putLong("end", dayEnd)
-            .putInt("total", total).putInt("goal", goal).putInt("glass", glass).apply();
+            .putInt("total", total).putInt("goal", goal).putInt("glass", glass).commit();
+        TodayWidget.refresh(context); // the widget shows today's water
     }
 
     /** Current status; a new water day starts at zero. */
@@ -54,6 +55,7 @@ final class WaterStatus {
     static WaterStatus addGlass(Context context) {
         WaterStatus s = now(context);
         prefs(context).edit().putInt("total", s.total + s.glass).commit(); // commit: the process may end right after
+        TodayWidget.refresh(context);
         return now(context);
     }
 

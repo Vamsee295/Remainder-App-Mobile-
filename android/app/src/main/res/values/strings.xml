@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
   <string name="app_name">Remainder</string>
   <string name="widget_description">Today\'s tasks, with a + to add one</string>
   <string name="expo_system_ui_user_interface_style" translatable="false">light</string>
